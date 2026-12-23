@@ -8,11 +8,16 @@
 // HID report IDs; they must match the report map in ble_hid.c.
 #define HID_REPORT_ID_KEYBOARD 1
 #define HID_REPORT_ID_MOUSE    2
+#define HID_REPORT_ID_TOUCH    3
 
 // Keyboard report: modifiers, reserved, 6 key codes.
 #define HID_KEYBOARD_REPORT_LEN 8
 // Mouse report: buttons, dx, dy, wheel.
 #define HID_MOUSE_REPORT_LEN 4
+// Touch report: flags (bit0 tip switch, bit1 in range), X uint16 LE, Y uint16 LE.
+#define HID_TOUCH_REPORT_LEN 5
+// Touch coordinates run 0..HID_TOUCH_MAX on both axes, mapped to the whole screen.
+#define HID_TOUCH_MAX 10000
 
 // HID usage codes for the arrow keys (Keyboard/Keypad page).
 #define HID_KEY_DOWN_ARROW 0x51
@@ -21,6 +26,7 @@
 // How the remote talks to the phone.
 typedef enum {
     REMOTE_MODE_SWIPE = 0,   // mouse drag = finger swipe on the touch screen
+    REMOTE_MODE_TOUCH,       // touch screen finger swipe, no pointer shown (Android)
     REMOTE_MODE_WHEEL,       // mouse wheel scroll
     REMOTE_MODE_KEYS,        // keyboard up/down arrow keys
     REMOTE_MODE_COUNT,
@@ -42,6 +48,12 @@ typedef struct {
 // Swipe shape: SWIPE_MOVE_STEPS reports of SWIPE_MOVE_DELTA counts each.
 #define SWIPE_MOVE_STEPS 12
 #define SWIPE_MOVE_DELTA 25
+
+// Touch swipe: from TOUCH_Y_LOW to TOUCH_Y_HIGH (or back) at TOUCH_X in TOUCH_MOVE_STEPS steps.
+#define TOUCH_X          5000
+#define TOUCH_Y_LOW      3000
+#define TOUCH_Y_HIGH     7000
+#define TOUCH_MOVE_STEPS 10
 
 // Upper bound of steps any gesture produces; size the caller's buffer with it.
 #define HID_GESTURE_MAX_STEPS (2 + SWIPE_MOVE_STEPS * 2)

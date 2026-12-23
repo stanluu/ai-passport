@@ -1,4 +1,5 @@
-// main/ble_hid.c -- BLE HID over GATT (HOGP) peripheral: keyboard (report 1) + mouse (report 2).
+// main/ble_hid.c -- BLE HID over GATT (HOGP) peripheral: keyboard (report 1), mouse (report 2), touch (report 3).
+// Report 3 is a single-finger touch screen, so Android swipes without a pointer.
 // The phone pairs with Just Works; bonds are kept in NVS so it reconnects by itself.
 #include "ble_hid.h"
 #include "hid_gesture.h"
@@ -39,6 +40,8 @@ enum {
     ATTR_REPORT_MOUSE,
     ATTR_REF_KBD,
     ATTR_REF_MOUSE,
+    ATTR_REPORT_TOUCH,
+    ATTR_REF_TOUCH,
     ATTR_BATTERY,
     ATTR_PNP_ID,
     ATTR_MANUFACTURER,
@@ -66,6 +69,17 @@ static const uint8_t REPORT_MAP[] = {
     0x15, 0x81, 0x25, 0x7F, 0x75, 0x08, 0x95, 0x03,
     0x81, 0x06,                                     //     Input: 3 relative bytes
     0xC0, 0xC0,                                     //   End Collection x2
+    0x05, 0x0D, 0x09, 0x04, 0xA1, 0x01,             // Usage Page (Digitizer), Usage (Touch Screen), Collection (App)
+    0x85, HID_REPORT_ID_TOUCH,                      //   Report ID 3
+    0x09, 0x22, 0xA1, 0x02,                         //   Usage (Finger), Collection (Logical)
+    0x09, 0x42, 0x09, 0x32,                         //     Tip Switch, In Range
+    0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x02,
+    0x81, 0x02,                                     //     Input: 2 bits
+    0x95, 0x06, 0x81, 0x03,                         //     Input: 6 padding bits
+    0x05, 0x01, 0x09, 0x30, 0x09, 0x31,             //     X, Y
+    0x15, 0x00, 0x26, HID_TOUCH_MAX & 0xFF, HID_TOUCH_MAX >> 8,
+    0x75, 0x10, 0x95, 0x02, 0x81, 0x02,             //     Input: 2 absolute uint16
+    0xC0, 0xC0,                                     //   End Collection x2
 };
 
 // bcdHID 1.11, country 0, flags: normally connectable.
@@ -76,13 +90,16 @@ static const char MANUFACTURER[] = "FoloToy";
 
 static const uint8_t REF_KBD[] = { HID_REPORT_ID_KEYBOARD, 0x01 };   // input report
 static const uint8_t REF_MOUSE[] = { HID_REPORT_ID_MOUSE, 0x01 };
+static const uint8_t REF_TOUCH[] = { HID_REPORT_ID_TOUCH, 0x01 };
 
 static uint8_t s_protocol_mode = 1;                     // report protocol
 static uint8_t s_kbd_report[HID_KEYBOARD_REPORT_LEN];   // last sent values, for reads
 static uint8_t s_mouse_report[HID_MOUSE_REPORT_LEN];
+static uint8_t s_touch_report[HID_TOUCH_REPORT_LEN];
 
 static uint16_t s_kbd_handle;
 static uint16_t s_mouse_handle;
+static uint16_t s_touch_handle;
 
 static volatile ble_hid_state_t s_state;
 static volatile int s_error;
@@ -125,6 +142,8 @@ static int attr_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt
     case ATTR_REPORT_MOUSE: return append(ctxt, s_mouse_report, sizeof(s_mouse_report));
     case ATTR_REF_KBD:      return append(ctxt, REF_KBD, sizeof(REF_KBD));
     case ATTR_REF_MOUSE:    return append(ctxt, REF_MOUSE, sizeof(REF_MOUSE));
+    case ATTR_REPORT_TOUCH: return append(ctxt, s_touch_report, sizeof(s_touch_report));
+    case ATTR_REF_TOUCH:    return append(ctxt, REF_TOUCH, sizeof(REF_TOUCH));
     case ATTR_PNP_ID:       return append(ctxt, PNP_ID, sizeof(PNP_ID));
     case ATTR_MANUFACTURER: return append(ctxt, MANUFACTURER, strlen(MANUFACTURER));
     case ATTR_BATTERY: {
@@ -184,6 +203,17 @@ static const struct ble_gatt_svc_def GATT_SERVICES[] = {
                 .descriptors = (struct ble_gatt_dsc_def[]) {
                     { .uuid = BLE_UUID16_DECLARE(0x2908), .att_flags = BLE_ATT_F_READ,
                       .access_cb = attr_access, .arg = ARG(ATTR_REF_MOUSE) },
+                    { 0 },
+                },
+            },
+            {
+                // Touch screen input report
+                .uuid = BLE_UUID16_DECLARE(0x2A4D), .access_cb = attr_access,
+                .arg = ARG(ATTR_REPORT_TOUCH), .val_handle = &s_touch_handle,
+                .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_READ_ENC | BLE_GATT_CHR_F_NOTIFY,
+                .descriptors = (struct ble_gatt_dsc_def[]) {
+                    { .uuid = BLE_UUID16_DECLARE(0x2908), .att_flags = BLE_ATT_F_READ,
+                      .access_cb = attr_access, .arg = ARG(ATTR_REF_TOUCH) },
                     { 0 },
                 },
             },
@@ -491,6 +521,9 @@ esp_err_t ble_hid_send(uint8_t report_id, const uint8_t *data, size_t len)
     } else if (report_id == HID_REPORT_ID_MOUSE && len == sizeof(s_mouse_report)) {
         handle = s_mouse_handle;
         memcpy(s_mouse_report, data, len);
+    } else if (report_id == HID_REPORT_ID_TOUCH && len == sizeof(s_touch_report)) {
+        handle = s_touch_handle;
+        memcpy(s_touch_report, data, len);
     } else {
         return ESP_ERR_INVALID_ARG;
     }
