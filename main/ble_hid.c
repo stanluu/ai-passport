@@ -273,8 +273,8 @@ static int gap_event(struct ble_gap_event *event, void *arg)
         }
         s_conn = event->connect.conn_handle;
         s_state = BLE_HID_CONNECTED;
-        // Start pairing (or encryption with the stored bond) right away.
-        (void)ble_gap_security_initiate(s_conn);
+        // Do not start pairing here: the phone pairs when the user taps the device in
+        // its Bluetooth settings, and a bonded phone starts encryption by itself.
         break;
     case BLE_GAP_EVENT_DISCONNECT:
         ESP_LOGI(TAG, "disconnected, reason=%d", event->disconnect.reason);
