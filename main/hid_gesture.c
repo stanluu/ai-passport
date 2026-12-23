@@ -1,7 +1,6 @@
 // main/hid_gesture.c -- remote action -> HID report sequence. See hid_gesture.h.
 #include "hid_gesture.h"
 
-#include <stdbool.h>
 #include <string.h>
 
 // Append one mouse report.
@@ -26,40 +25,6 @@ static void key_step(hid_step_t *s, uint8_t key, uint16_t delay_ms)
     s->len = HID_KEYBOARD_REPORT_LEN;
     s->data[2] = key;
     s->delay_ms = delay_ms;
-}
-
-// Append one touch report: finger down (tip) or lifted, at (x, y).
-static void touch_step(hid_step_t *s, bool down, uint16_t x, uint16_t y, uint16_t delay_ms)
-{
-    memset(s, 0, sizeof(*s));
-    s->report_id = HID_REPORT_ID_TOUCH;
-    s->len = HID_TOUCH_REPORT_LEN;
-    s->data[0] = down ? 0x03 : 0x00;   // tip switch + in range
-    s->data[1] = (uint8_t)(x & 0xFF);
-    s->data[2] = (uint8_t)(x >> 8);
-    s->data[3] = (uint8_t)(y & 0xFF);
-    s->data[4] = (uint8_t)(y >> 8);
-    s->delay_ms = delay_ms;
-}
-
-// Touch swipe: finger down, move in a straight line, lift. No pointer is shown.
-static size_t build_touch(remote_action_t action, hid_step_t *out)
-{
-    // Next video = finger moves up = from high Y to low Y.
-    const int from = action == REMOTE_ACT_NEXT ? TOUCH_Y_HIGH : TOUCH_Y_LOW;
-    const int to = action == REMOTE_ACT_NEXT ? TOUCH_Y_LOW : TOUCH_Y_HIGH;
-    size_t n = 0;
-
-    // Put the finger down at the start point.
-    touch_step(&out[n++], true, TOUCH_X, (uint16_t)from, 10);
-    // Move evenly to the end point.
-    for (int i = 1; i <= TOUCH_MOVE_STEPS; i++) {
-        int y = from + (to - from) * i / TOUCH_MOVE_STEPS;
-        touch_step(&out[n++], true, TOUCH_X, (uint16_t)y, 10);
-    }
-    // Lift the finger at the end point.
-    touch_step(&out[n++], false, TOUCH_X, (uint16_t)to, 0);
-    return n;
 }
 
 // Swipe: press left button, drag vertically, release, then move the pointer
@@ -93,8 +58,6 @@ size_t hid_gesture_build(remote_mode_t mode, remote_action_t action,
     switch (mode) {
     case REMOTE_MODE_SWIPE:
         return build_swipe(action, out);
-    case REMOTE_MODE_TOUCH:
-        return build_touch(action, out);
     case REMOTE_MODE_WHEEL:
         // Wheel down (negative) scrolls to the next video.
         mouse_step(&out[0], 0, 0, 0, action == REMOTE_ACT_NEXT ? -1 : 1, 20);
@@ -118,8 +81,7 @@ remote_mode_t remote_mode_next(remote_mode_t mode)
 const char *remote_mode_name(remote_mode_t mode)
 {
     switch (mode) {
-    case REMOTE_MODE_SWIPE: return "MOUSE SWIPE";
-    case REMOTE_MODE_TOUCH: return "TOUCH";
+    case REMOTE_MODE_SWIPE: return "SWIPE";
     case REMOTE_MODE_WHEEL: return "WHEEL";
     case REMOTE_MODE_KEYS:  return "ARROW KEYS";
     default:                return "?";

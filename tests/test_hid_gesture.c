@@ -43,35 +43,6 @@ static void test_swipe(void)
     CHECK(steps[n - 1].data[0] == 0);
 }
 
-// Read the Y coordinate of a touch report.
-static int touch_y(const hid_step_t *st)
-{
-    return st->data[3] | (st->data[4] << 8);
-}
-
-static void test_touch(void)
-{
-    size_t n = hid_gesture_build(REMOTE_MODE_TOUCH, REMOTE_ACT_NEXT, steps, HID_GESTURE_MAX_STEPS);
-    CHECK(n == (size_t)TOUCH_MOVE_STEPS + 2);
-    for (size_t i = 0; i < n; i++) {
-        CHECK(steps[i].report_id == HID_REPORT_ID_TOUCH);
-        CHECK(steps[i].len == HID_TOUCH_REPORT_LEN);
-        CHECK((steps[i].data[1] | (steps[i].data[2] << 8)) == TOUCH_X);
-        // Finger down on every step except the last.
-        CHECK(steps[i].data[0] == (i + 1 < n ? 0x03 : 0x00));
-        // Y only moves one way.
-        if (i > 0) CHECK(touch_y(&steps[i]) <= touch_y(&steps[i - 1]));
-    }
-    // Next video: finger moves up from high to low Y.
-    CHECK(touch_y(&steps[0]) == TOUCH_Y_HIGH);
-    CHECK(touch_y(&steps[n - 1]) == TOUCH_Y_LOW);
-
-    n = hid_gesture_build(REMOTE_MODE_TOUCH, REMOTE_ACT_PREV, steps, HID_GESTURE_MAX_STEPS);
-    CHECK(touch_y(&steps[0]) == TOUCH_Y_LOW);
-    CHECK(touch_y(&steps[n - 1]) == TOUCH_Y_HIGH);
-    CHECK(TOUCH_Y_HIGH <= HID_TOUCH_MAX);
-}
-
 static void test_wheel(void)
 {
     size_t n = hid_gesture_build(REMOTE_MODE_WHEEL, REMOTE_ACT_NEXT, steps, HID_GESTURE_MAX_STEPS);
@@ -103,8 +74,7 @@ static void test_bad_input(void)
 
 static void test_mode_cycle(void)
 {
-    CHECK(remote_mode_next(REMOTE_MODE_SWIPE) == REMOTE_MODE_TOUCH);
-    CHECK(remote_mode_next(REMOTE_MODE_TOUCH) == REMOTE_MODE_WHEEL);
+    CHECK(remote_mode_next(REMOTE_MODE_SWIPE) == REMOTE_MODE_WHEEL);
     CHECK(remote_mode_next(REMOTE_MODE_WHEEL) == REMOTE_MODE_KEYS);
     CHECK(remote_mode_next(REMOTE_MODE_KEYS) == REMOTE_MODE_SWIPE);
 }
@@ -112,7 +82,6 @@ static void test_mode_cycle(void)
 int main(void)
 {
     test_swipe();
-    test_touch();
     test_wheel();
     test_keys();
     test_bad_input();

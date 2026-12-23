@@ -1,4 +1,4 @@
-// main/ble_hid.h -- BLE HID peripheral (keyboard + mouse + touch screen) on NimBLE.
+// main/ble_hid.h -- BLE HID peripheral (keyboard + mouse) on NimBLE.
 // Start/stop from one task (the app lifecycle). ble_hid_send() may be called
 // from any task while the host runs.
 #pragma once
