@@ -247,6 +247,7 @@ const app_t APP_REMOTE = {
     .name = "Video Remote",
     .subtitle = "Douyin / TikTok via BLE",
     .icon = LV_SYMBOL_BLUETOOTH,
+    .uses_ble = true,
     .enter = remote_enter,
     .start = remote_start,
     .key = remote_key,

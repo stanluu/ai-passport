@@ -94,6 +94,11 @@ run_static_checks() {
         "${test_dir}/test_demo_navigation"
     fi
     # Remote Hub application logic.
+    if [[ -f main/findmy_adv.c ]]; then
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_findmy_adv.c main/findmy_adv.c -o "${test_dir}/test_findmy_adv"
+        "${test_dir}/test_findmy_adv"
+    fi
     if [[ -f main/hid_gesture.c ]]; then
         "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
             tests/test_hid_gesture.c main/hid_gesture.c -o "${test_dir}/test_hid_gesture"

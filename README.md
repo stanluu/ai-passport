@@ -31,6 +31,23 @@ FoloToy AI Passport 多应用固件。开机进入应用启动器，用 UP/DOWN 
 
 如果手机删除了配对而设备仍记着旧配对，重新配对时设备会自动丢弃旧记录。
 
+### Find My（借用苹果查找网络定位）
+
+设备在后台广播 [OpenHaystack](https://github.com/seemoo-lab/openhaystack) 格式的 Find My 信标，路过的 iPhone 会把加密后的位置上传到苹果服务器，再用 [Macless-Haystack](https://github.com/dchristl/macless-haystack) 的服务端和 App 取回并解密。
+
+- 信标在启动器和 Find My 页面时一直广播；打开 Video Remote 时暂停，退出后自动恢复。
+- Find My 页面显示信标状态和广播地址。
+- 只用于定位自己的设备，不绕过苹果的防跟踪提醒。
+
+写入密钥（私钥不进仓库、不进固件）：
+
+```bash
+python3 generate_keys.py -p PASSPORT          # 来自 Macless-Haystack release
+esptool --chip esp32c3 -p <端口> write-flash 0x7f0000 output/PASSPORT_keyfile
+```
+
+`output/PASSPORT_devices.json` 含私钥，导入 Macless-Haystack App，妥善保管。密钥分区（`findmy`，0x7f0000）不在合并固件的写入范围内，重新刷固件不会抹掉密钥。
+
 ## 添加新应用
 
 1. 新建 `main/app_<name>.c`，实现 `main/app.h` 里的 `app_t` 接口。
@@ -47,6 +64,9 @@ FoloToy AI Passport 多应用固件。开机进入应用启动器，用 UP/DOWN 
 | `main/app_remote.c` | 遥控器页面与发送任务 |
 | `main/ble_hid.c` | NimBLE HID 外设（键盘报告 1 + 鼠标报告 2）、电池和设备信息服务 |
 | `main/hid_gesture.c` | 动作 → HID 报告序列（主机测试覆盖） |
+| `main/findmy.c` | Find My 信标：从 `findmy` 分区读公钥并广播 |
+| `main/findmy_adv.c` | 公钥 → 信标地址和广播数据（主机测试覆盖） |
+| `main/app_findmy.c` | Find My 状态页 |
 
 ## 构建与验证
 

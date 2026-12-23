@@ -4,6 +4,7 @@
 //   Launcher  UP/DOWN click = move selection, OK click = open app
 //   In app    OK long press = back to launcher, every other key goes to the app
 #include "app.h"
+#include "findmy.h"
 #include "key_guard.h"
 #include "launcher_nav.h"
 #include "ui_theme.h"
@@ -26,6 +27,7 @@ static const char *TAG = "main";
 // Installed apps, in launcher order.
 static const app_t *const APPS[] = {
     &APP_REMOTE,
+    &APP_FINDMY,
 };
 #define APP_COUNT (sizeof(APPS) / sizeof(APPS[0]))
 
@@ -107,6 +109,15 @@ static nav_input_t to_nav_input(bsp_btn_t btn, bsp_btn_ev_t ev)
 
 static void open_app(const app_t *app)
 {
+    // Free the radio for apps that bring their own BLE stack.
+    if (app->uses_ble) {
+        esp_err_t stop = findmy_stop();
+        if (stop != ESP_OK) {
+            ESP_LOGE(TAG, "Find My stop failed: %s", esp_err_to_name(stop));
+            launcher_nav_closed(&s_nav);
+            return;
+        }
+    }
     if (!bsp_lvgl_lock(500)) return;
     // Load the app screen first, then drop the launcher that is no longer shown.
     app->enter();
@@ -131,6 +142,9 @@ static void close_app(const app_t *app)
     app->exit();
     launcher_nav_closed(&s_nav);
     bsp_lvgl_unlock();
+
+    // Give the radio back to the beacon.
+    if (app->uses_ble) (void)findmy_start();
 }
 
 static void process_input(const input_event_t *in)
@@ -217,4 +231,7 @@ void app_main(void)
         bsp_lvgl_unlock();
         s_input_ready = true;
     }
+
+    // Find My beacon runs in the background; without a key it just stays off.
+    (void)findmy_start();
 }
