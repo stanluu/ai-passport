@@ -93,6 +93,17 @@ run_static_checks() {
             -o "${test_dir}/test_demo_navigation"
         "${test_dir}/test_demo_navigation"
     fi
+    # Remote Hub application logic.
+    if [[ -f main/hid_gesture.c ]]; then
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_hid_gesture.c main/hid_gesture.c -o "${test_dir}/test_hid_gesture"
+        "${test_dir}/test_hid_gesture"
+    fi
+    if [[ -f main/launcher_nav.c ]]; then
+        "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
+            tests/test_launcher_nav.c main/launcher_nav.c -o "${test_dir}/test_launcher_nav"
+        "${test_dir}/test_launcher_nav"
+    fi
     # key_guard.h is reusable; test its behaviour whenever a branch keeps it.
     if [[ -f main/key_guard.h ]]; then
         "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Imain \
